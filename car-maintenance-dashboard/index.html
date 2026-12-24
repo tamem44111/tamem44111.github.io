@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+    <title>AutoCare</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    <style>
+        :root { --bg: #F2F2F7; --card: #fff; --ink: #000; --dim: #6E6E73; --accent: #0A66D8; --on: #fff; --red: #C5221F; }
+        @media (prefers-color-scheme: dark) { :root { --bg: #000; --card: #1C1C1E; --ink: #fff; --dim: #98989F; --accent: #4DA2FF; --on: #00172F; --red: #FF6961; } }
+        * { box-sizing: border-box; margin: 0; }
+        body { min-height: 100vh; min-height: 100dvh; display: grid; align-content: center; background: var(--bg); color: var(--ink); padding: 24px; font: 17px/1.4 -apple-system, system-ui, sans-serif; }
+        main { width: 100%; max-width: 420px; margin: 0 auto; }
+        h1 { font-size: 26px; letter-spacing: -.02em; }
+        p { margin-top: 6px; color: var(--dim); }
+        #warn { color: var(--red); font-weight: 600; min-height: 24px; }
+        input, button { display: block; width: 100%; margin-top: 14px; padding: 15px 16px; border: 0; border-radius: 16px; font: inherit; }
+        input { background: var(--card); color: var(--ink); outline-color: var(--accent); }
+        button { background: var(--accent); color: var(--on); font-weight: 600; }
+        [hidden] { display: none; }
+    </style>
+</head>
+<body>
+    <main>
+        <h1 id="title">AutoCare</h1>
+        <p id="say"></p>
+        <form id="ask" hidden>
+            <input id="key" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+            <button id="go"></button>
+        </form>
+        <p id="warn" role="alert"></p>
+    </main>
+    <script src="lock.js"></script>
+    <script>
+    (function () {
+        var PROBE = 'r/gVhFp2o1MOugh0On5c7M9KRKXAnoejqaNfgQAVF/Q=';
+        var ar = (localStorage.getItem('autocare_lang') || navigator.language || '').slice(0, 2) === 'ar';
+        var T = ar ? { opening: 'جارٍ الفتح…', closed: 'هذا التطبيق خاص. اكتب المفتاح لفتحه.', label: 'المفتاح', open: 'فتح', wrong: 'المفتاح غير صحيح.', signal: 'لا يوجد اتصال كافٍ. حاول مرة أخرى.', again: 'حاول مرة أخرى' }
+            : { opening: 'Opening…', closed: 'This app is private. Enter the key to open it.', label: 'Key', open: 'Open', wrong: 'That key is not right.', signal: 'Not enough signal. Try again.', again: 'Try again' };
+        if (ar) { document.documentElement.lang = 'ar'; document.documentElement.dir = 'rtl'; }
+        var $ = function (id) { return document.getElementById(id); };
+        var say = function (text, warn) { $('say').textContent = text; $('warn').textContent = warn || ''; };
+        var ask = function (warn) {
+            say(T.closed, warn);
+            $('key').placeholder = T.label; $('key').setAttribute('aria-label', T.label); $('go').textContent = T.open; $('ask').hidden = false;
+        };
+        var retry = function () {
+            say('', T.signal);
+            $('key').hidden = true; $('go').textContent = T.again; $('ask').hidden = false;
+            $('ask').onsubmit = function (e) { e.preventDefault(); sessionStorage.removeItem('tries'); location.reload(); };
+        };
+        var start = function () {
+            say(T.opening);
+            $('ask').hidden = true;
+            var tries = Number(sessionStorage.getItem('tries')) || 0;
+            if (!navigator.serviceWorker || tries >= 2) return retry();
+            sessionStorage.setItem('tries', tries + 1);
+            navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
+                return reg.installing || reg.waiting ? reg : reg.update().then(function () { return reg; });
+            }).then(function (reg) {
+                var worker = reg.installing || reg.waiting || reg.active;
+                return new Promise(function (done, fail) {
+                    var look = function () { if (worker.state === 'activated') done(); if (worker.state === 'redundant') fail(new Error('not installed')); };
+                    worker.addEventListener('statechange', look); look();
+                });
+            }).then(function () { location.reload(); }, retry);
+        };
+        $('ask').onsubmit = function (e) {
+            e.preventDefault();
+            var key = $('key').value;
+            Lock.fits(key, PROBE).then(function (ok) { if (!ok) return ask(T.wrong); return Lock.put(key).then(start); });
+        };
+        say(T.opening);
+        Lock.get().catch(function () { return ''; })
+            .then(function (key) { return key && Lock.fits(key, PROBE).then(function (ok) { return ok ? key : ''; }); })
+            .then(function (key) {
+                if (key) return start();
+                return Lock.fromFolder(fetch.bind(window)).then(function (found) {
+                    if (!found) return ask();
+                    return Lock.fits(found, PROBE).then(function (ok) { return ok ? Lock.put(found).then(start) : ask(); });
+                }, function () { return navigator.onLine ? ask() : retry(); });
+            });
+    })();
+    </script>
+</body>
+</html>
