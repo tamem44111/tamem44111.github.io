@@ -1,5 +1,5 @@
-const CACHE = 'rafeeq-8fba978e59';
-const FILES = ["./","index.html","spike.html","lock.js","manifest.json","app-9780c8cf3e285614.bin"];
+const CACHE = 'rafeeq-f26610099d';
+const FILES = ["./","index.html","spike.html","lock.js","manifest.json","app-fed76198f98e3c18.bin"];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE)
