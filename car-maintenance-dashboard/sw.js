@@ -1,7 +1,7 @@
 importScripts('./lock.js');
 
-const CACHE = 'autocare-v62';
-const SEALED = 'app-ab64911f801af6da.bin';
+const CACHE = 'autocare-v63';
+const SEALED = 'app-3a6dde53f71381cc.bin';
 const OPEN = ['./manifest.json', './icon-192.png', './icon-512.png'];
 const ASSETS = [];
 
